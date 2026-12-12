@@ -1,118 +1,121 @@
-const jwt = require('jsonwebtoken')
-const bcrypt = require('bcryptjs')
-const { MongoClient } = require("mongodb");
-const dotenv = require("dotenv");
-var ObjectId = require("mongodb").ObjectId;
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
+const User = require("../models/userModel");
 
-dotenv.config();
-const uri = process.env.MONGODB_URI;
+// SIGNUP
+async function signUp(req, res) {
+    const { username, password, email } = req.body;
 
-let client;
+    try {
+        const existingUser = await User.findOne({
+            $or: [{ username }, { email }]
+        });
 
-async function connectClient() {
-    if (!client) {
-        client = new MongoClient(uri);
-        await client.connect();
-    }
-}
-
-async function signUp(req , res){
-    const {username , password , email}=req.body;
-    try{
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
-
-        const user = await usersCollection.findOne({username});
-
-        if(user){
+        if (existingUser) {
             return res.status(400).json({
-                message:"User Already Exists"
-            })
+                message: "User Already Exists"
+            });
         }
-
 
         const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password , salt);
+        const hashedPassword = await bcrypt.hash(password, salt);
 
-        const newUser = {
-            username , 
-            password:hashedPassword,
+        const newUser = await User.create({
+            username,
+            password: hashedPassword,
             email,
-            repositories : [],
-            followedUsers : [],
-            starRepos : []
-        }
-
-        const result = await usersCollection.insertOne(newUser);
+            repositories: [],
+            followedUsers: [],
+            starRepos: []
+        });
 
         const token = jwt.sign(
-    { id: result.insertedId },
-    process.env.JWT_SECRET_KEY,
-    { expiresIn: "1h" }
-);
+            { id: newUser._id },
+            process.env.JWT_SECRET_KEY,
+            { expiresIn: "1h" }
+        );
 
-        res.json({token});
-    }
-    catch(err){
-        console.error("Error during signup : " , err.message);
-        res.status(500).send("Server error")
-    }    
-};
+        return res.status(201).json({ token });
 
-async function login(req, res) {
-    const { email , password } = req.body;
-    try{
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
-
-        const user = await usersCollection.findOne({email});
-        if(!user){
-            return res.status(400).json({message:"Invalid Credentials!"})
-        }
-
-        const isMatch = await bcrypt.compare(password , user.password);
-
-        if(!isMatch){
-            return res.status(400).json({message:"Invalid Credentials!"})
-        }
-
-        const token = jwt.sign({id:user._id} , process.env.JWT_SECRET_KEY , {expiresIn:"1h"});
-
-        res.json({token , userId:user._id});
-    }
-    catch(err){
-        console.error("Error during login : " , err.message);
-        res.status(500).send("Server Error")
-    }
-};
-
-
-async function getAllUsers(req, res) {
-    try{
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
-
-        const users = await usersCollection.find({}).toArray();
-        res.json(users);
-    }
-    catch(err){
-        console.error("Error during fetching : " , err.message);
-        res.status(500).send("Server Error")
+    } catch (err) {
+        console.error("Error during signup:", err.message);
+        return res.status(500).send("Server error");
     }
 }
 
+
+// LOGIN
+async function login(req, res) {
+    const { email, password } = req.body;
+
+    try {
+        const user = await User.findOne({ email }).select("+password");
+
+        if (!user) {
+            return res.status(400).json({
+                message: "Invalid Credentials!"
+            });
+        }
+
+        const isMatch = await bcrypt.compare(
+            password,
+            user.password
+        );
+
+        if (!isMatch) {
+            return res.status(400).json({
+                message: "Invalid Credentials!"
+            });
+        }
+
+        const token = jwt.sign(
+            { id: user._id },
+            process.env.JWT_SECRET_KEY,
+            { expiresIn: "1h" }
+        );
+
+        return res.json({
+            token,
+            userId: user._id
+        });
+
+    } catch (err) {
+        console.error("Error during login:", err.message);
+        return res.status(500).send("Server Error");
+    }
+}
+
+
+// GET ALL USERS
+async function getAllUsers(req, res) {
+    try {
+        const users = await User.find({})
+            .select("-password");
+
+        return res.status(200).json(users);
+
+    } catch (err) {
+        console.error("Error during fetching:", err.message);
+        return res.status(500).send("Server Error");
+    }
+}
+
+
+// GET USER PROFILE
 async function getUserProfile(req, res) {
     const currentID = req.params.id;
-    
-    try{
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
 
-        const user = await usersCollection.findOne({_id:new ObjectId(currentID)});
+    try {
+        if (!mongoose.Types.ObjectId.isValid(currentID)) {
+            return res.status(400).json({
+                message: "Invalid User ID"
+            });
+        }
+
+        const user = await User.findById(currentID)
+            .select("-password");
+
         if (!user) {
             return res.status(404).json({
                 message: "User not found"
@@ -123,62 +126,87 @@ async function getUserProfile(req, res) {
             message: "Profile fetched successfully",
             user
         });
-    }
-    catch(err){
-        console.error("Error during fetching : " , err.message);
-        res.status(500).send("Server Error")
+
+    } catch (err) {
+        console.error("Error during fetching:", err.message);
+        return res.status(500).send("Server Error");
     }
 }
 
+
+// UPDATE USER PROFILE
 async function updateUserProfile(req, res) {
     const currentID = req.params.id;
-    const {email , password} = req.body;
+    const { email, password } = req.body;
 
-    try{
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
-        
-        let updateFields = {email};
-        if(password){
-            const salt = await bcrypt.genSalt(10);
-            const hashedPassword = await bcrypt.hash(password , salt);
-            updateFields.password = hashedPassword;
+    try {
+        if (!mongoose.Types.ObjectId.isValid(currentID)) {
+            return res.status(400).json({
+                message: "Invalid User ID"
+            });
         }
 
-        const result = await usersCollection.findOneAndUpdate({_id:new ObjectId(currentID)},
-    {$set:updateFields } , { returnDocument : "after" });
-    if(result.value){
-        return res.status(404).json({message:"User not found!"});
-    }
+        const updateFields = {};
 
-    res.send(result.value);
-    }
-    catch(err){
-        console.error("Error during updating : " , err.message);
-        res.status(500).send("Server Error!!");
+        if (email) {
+            updateFields.email = email;
+        }
+
+        if (password) {
+            const salt = await bcrypt.genSalt(10);
+            updateFields.password = await bcrypt.hash(password, salt);
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(
+            currentID,
+            { $set: updateFields },
+            {
+                new: true,
+                runValidators: true
+            }
+        ).select("-password");
+
+        if (!updatedUser) {
+            return res.status(404).json({
+                message: "User not found!"
+            });
+        }
+
+        return res.status(200).json(updatedUser);
+
+    } catch (err) {
+        console.error("Error during updating:", err.message);
+        return res.status(500).send("Server Error!!");
     }
 }
 
+
+// DELETE USER PROFILE
 async function deleteUserProfile(req, res) {
     const currentID = req.params.id;
 
-    try{
-
-        await connectClient();
-        const db = client.db("apna");
-        const usersCollection = db.collection("users");
-        
-        const result = await usersCollection.deleteOne({_id:new ObjectId(currentID)});
-        if(result.deleteCount==0){
-            return res.status(404).json({message : "User not found!"});
+    try {
+        if (!mongoose.Types.ObjectId.isValid(currentID)) {
+            return res.status(400).json({
+                message: "Invalid User ID"
+            });
         }
 
-        res.json({message:"User Profile Deleted!!"})
-    }
-    catch(err){
-        console.error("Error during updating : " , err.message);
-        res.status(500).send("Server Error!!");
+        const deletedUser = await User.findByIdAndDelete(currentID);
+
+        if (!deletedUser) {
+            return res.status(404).json({
+                message: "User not found!"
+            });
+        }
+
+        return res.status(200).json({
+            message: "User Profile Deleted!!"
+        });
+
+    } catch (err) {
+        console.error("Error during deleting:", err.message);
+        return res.status(500).send("Server Error!!");
     }
 }
 

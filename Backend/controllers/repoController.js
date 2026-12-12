@@ -53,8 +53,7 @@ async function getAllRepositories (req , res){
 async function fetchRepositoryById (req , res){
     const repoID = req.params.id;
     try{
-        const repository = await Repository.find({_id:repoID}).populate("owner").populate("issues");
-
+        const repository = await Repository.findById(repoID).populate("owner").populate("issues");
         res.json(repository);
     }
     catch(err){
@@ -77,19 +76,89 @@ async function fetchRepositoryByName (req , res){
 }
 
 async function fetchRepositoryForCurrentUser (req , res){
-    res.send("Repository Details Fetched!!")
+    const userId = req.user;
+
+    try{
+        const repositories = await Repository.find({owner:userId});
+
+        if(!repositories || repositories.length==0){
+            return res.status(404).json({error:"User Repositories not Found!"})
+        }
+
+        res.json({message:"Repos Found!" , repositories})
+    }
+    catch(err){
+        console.error("Error during fetching repository of a Current user : " , err.message);
+        res.status(500).send("Server Error!!");
+    }
 }
 
 async function updateRepositoryById (req , res){
-    res.send("Repository updated!");
+    const {id} = req.params;
+    const {content , description} = req.body;
+
+    try{
+        const repository = await Repository.findById(id);
+        if(!repository){
+            return res.status(404).json({error:"Repository not Found!"})
+        }
+
+        repository.content.push(content);
+        repository.description = description;
+
+        const updatedRepository = await repository.save();
+
+        res.json({
+            message:"Repository updated successfully!" , repository:updatedRepository,
+        })
+
+    }
+    catch(err){
+        console.error("Error during updating repository of a Current user : " , err.message);
+        res.status(500).send("Server Error!!");
+    }
 }
 
 async function toggleVisibilityById (req , res){
-     res.send("Visibility Toggled!");
+     const {id} = req.params;
+
+    try{
+        const repository = await Repository.findById(id);
+        if(!repository){
+            return res.status(404).json({error:"Repository not Found!"})
+        }
+
+        repository.visibility = !repository.visibility;
+
+        const updatedRepository = await repository.save();
+
+        res.json({
+            message:"Repository visibility toggled successfully!" , repository:updatedRepository,
+        })
+
+    }
+    catch(err){
+        console.error("Error during toggling visiblity of a repository : " , err.message);
+        res.status(500).send("Server Error!!");
+    }
 }
 
 async function deleteRepositoryById (req , res){
-    res.send("Repository deleted!");
+    const {id} = req.params;
+
+    try{
+        const repository = await Repository.findByIdAndDelete(id);
+        if(!repository){
+            return res.status(404).json({error:"Repository not Found!"})
+        }
+
+        res.json({message: "repo deleted Successfully!!"})
+
+    }
+    catch(err){
+        console.error("Error during deletion of a repository : " , err.message);
+        res.status(500).send("Server Error!!");
+    }
 }
 
 
