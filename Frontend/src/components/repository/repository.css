@@ -1,0 +1,265 @@
+.repository-page {
+  width: min(1050px, 92%);
+  margin: 38px auto;
+  color: #f1f5f9;
+}
+
+.repository-page-heading,
+.issue-section-heading,
+.repository-actions,
+.issue-title-row,
+.issue-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.repository-page-heading {
+  margin-bottom: 28px;
+}
+
+.repository-page-heading h1 {
+  margin: 4px 0 8px;
+  color: #f8fafc;
+  font-size: clamp(26px, 5vw, 36px);
+}
+
+.repository-page-heading p,
+.issue-section-heading p {
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.repository-eyebrow {
+  margin: 0;
+  color: #a78bfa !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.repository-form,
+.issue-form,
+.issue-section {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  background: rgba(20, 25, 38, 0.88);
+  border: 1px solid #30394d;
+  border-radius: 16px;
+}
+
+.repository-form label,
+.issue-form label,
+.profile-edit-form label {
+  display: grid;
+  gap: 8px;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.repository-form label span {
+  display: inline;
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.repository-form input:not([type="checkbox"]),
+.repository-form textarea,
+.issue-form input,
+.issue-form textarea,
+.profile-edit-form input {
+  width: 100%;
+  padding: 12px 14px;
+  color: #f8fafc;
+  background: #090e18;
+  border: 1px solid #343e53;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.repository-form input:focus,
+.repository-form textarea:focus,
+.issue-form input:focus,
+.issue-form textarea:focus,
+.profile-edit-form input:focus {
+  outline: 2px solid rgba(139, 92, 246, 0.7);
+  border-color: transparent;
+}
+
+.repository-visibility {
+  display: flex !important;
+  align-items: center;
+  gap: 10px !important;
+}
+
+.repository-visibility input {
+  width: 16px;
+  height: 16px;
+}
+
+.repository-primary-button,
+.repository-secondary-button,
+.repository-danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.repository-primary-button {
+  justify-self: start;
+  border: 1px solid #7c3aed;
+  background: #6d35d4;
+}
+
+.repository-primary-button:hover {
+  background: #7c3aed;
+}
+
+.repository-primary-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.repository-secondary-button {
+  border: 1px solid #3b465c;
+  background: #171f30;
+}
+
+.repository-secondary-button:hover {
+  border-color: #8b5cf6;
+}
+
+.repository-danger-button {
+  border: 1px solid #7f1d1d;
+  background: #36161d;
+  color: #fca5a5;
+}
+
+.repository-danger-button:hover {
+  background: #4a1b24;
+}
+
+.repository-error,
+.repository-error-panel {
+  color: #fecaca;
+}
+
+.repository-error-panel {
+  padding: 18px;
+  background: #35171f;
+  border: 1px solid #7f1d1d;
+  border-radius: 10px;
+}
+
+.repository-error-panel a {
+  color: #c4b5fd;
+}
+
+.repository-empty {
+  color: #94a3b8;
+  padding: 18px 0;
+}
+
+.issue-section {
+  margin-top: 30px;
+}
+
+.issue-section-heading h2 {
+  margin: 0;
+  font-size: 23px;
+}
+
+.issue-section-heading p {
+  margin: 5px 0 0;
+}
+
+.issue-list {
+  display: grid;
+  gap: 12px;
+}
+
+.issue-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 18px;
+  background: #101624;
+  border: 1px solid #293247;
+  border-radius: 11px;
+}
+
+.issue-card-content {
+  min-width: 0;
+}
+
+.issue-title-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.issue-title-row h3 {
+  margin: 0;
+  color: #c4b5fd;
+}
+
+.issue-card-content p {
+  margin-bottom: 0;
+  color: #cbd5e1;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.issue-status {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.issue-status-open {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.issue-status-closed {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.issue-card-actions {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 650px) {
+  .repository-page-heading,
+  .issue-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .repository-actions,
+  .issue-card-actions {
+    justify-content: flex-start;
+  }
+
+  .repository-form,
+  .issue-form,
+  .issue-section {
+    padding: 18px;
+  }
+}

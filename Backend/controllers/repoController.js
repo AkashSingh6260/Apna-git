@@ -3,161 +3,191 @@ const Repository = require("../models/repoModel");
 const User = require("../models/userModel");
 const Issue = require("../models/issueModel");
 
+async function createRepository(req, res) {
+    const { owner, name, description, visibility } = req.body;
+    const trimmedName = typeof name === "string" ? name.trim() : "";
 
-async function createRepository (req , res){
-    const { owner , name , issues , content , description , visibility } = req.body;
+    if (!trimmedName) {
+        return res.status(400).json({ error: "Repository name is required!" });
+    }
 
-    try{
-        if(!name){
-            return res.status(400).json({ error: "Repository name is required!"})
+    if (!mongoose.Types.ObjectId.isValid(owner)) {
+        return res.status(400).json({ error: "A valid user ID is required." });
+    }
+
+    try {
+        const user = await User.findById(owner);
+        if (!user) {
+            return res.status(404).json({ error: "Repository owner not found." });
         }
 
-        if(!mongoose.Types.ObjectId.isValid(owner)){
-            return res.status(400).json({error : "User ID is required  "})
-        }
-
-        const newRepository = new Repository({
-            name , 
-            description,
-            visibility,
+        const repository = await Repository.create({
+            name: trimmedName,
+            description: typeof description === "string" ? description.trim() : "",
+            visibility: visibility !== false,
             owner,
-            content,
-            issues,
         });
 
-        const result = await newRepository.save();
-
-        res.status(201).json({
-            message:"Repository created!" , repositoryID: result._id,
+        await User.findByIdAndUpdate(owner, {
+            $addToSet: { repositories: repository._id },
         });
-    }
-    catch(err){
-        console.error("Error during Repo Creation : " , err.message);
-        res.status(500).send("Server Error!!");
-    }
-}
 
-async function getAllRepositories (req , res){
-
-    try{
-        const repositories = await Repository.find({}).populate("owner").populate("issues");
-
-        res.json(repositories);
-    }
-    catch(err){
-        console.error("Error during fetching repositories : " , err.message);
-        res.status(500).send("Server Error!!");
+        return res.status(201).json({
+            message: "Repository created!",
+            repository,
+        });
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ error: "A repository with that name already exists." });
+        }
+        console.error("Error during repo creation:", err.message);
+        return res.status(500).json({ error: "Unable to create repository." });
     }
 }
 
-async function fetchRepositoryById (req , res){
-    const repoID = req.params.id;
-    try{
-        const repository = await Repository.findById(repoID).populate("owner").populate("issues");
-        res.json(repository);
-    }
-    catch(err){
-        console.error("Error during fetching repository by Id : " , err.message);
-        res.status(500).send("Server Error!!");
-    }
-}
+async function getAllRepositories(req, res) {
+    try {
+        const repositories = await Repository.find({ visibility: true })
+            .populate("owner", "username")
+            .populate("issues")
+            .sort({ name: 1 });
 
-async function fetchRepositoryByName (req , res){
-    const repoName = req.params.name;
-    try{
-        const repository = await Repository.find({name:repoName}).populate("owner").populate("issues");
-
-        res.json(repository);
-    }
-    catch(err){
-        console.error("Error during fetching repository by Id : " , err.message);
-        res.status(500).send("Server Error!!");
+        return res.json(repositories);
+    } catch (err) {
+        console.error("Error during fetching repositories:", err.message);
+        return res.status(500).json({ error: "Unable to fetch repositories." });
     }
 }
 
-async function fetchRepositoryForCurrentUser (req , res){
-    const userId = req.user;
+async function fetchRepositoryById(req, res) {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: "Invalid repository ID." });
+    }
 
-    try{
-        const repositories = await Repository.find({owner:userId});
+    try {
+        const repository = await Repository.findById(id)
+            .populate("owner", "username email")
+            .populate("issues")
+            .sort({ name: 1 });
 
-        if(!repositories || repositories.length==0){
-            return res.status(404).json({error:"User Repositories not Found!"})
+        if (!repository) {
+            return res.status(404).json({ error: "Repository not found." });
+        }
+        return res.json(repository);
+    } catch (err) {
+        console.error("Error during fetching repository by ID:", err.message);
+        return res.status(500).json({ error: "Unable to fetch repository." });
+    }
+}
+
+async function fetchRepositoryByName(req, res) {
+    try {
+        const repository = await Repository.findOne({ name: req.params.name })
+            .populate("owner", "username")
+            .populate("issues");
+
+        if (!repository) {
+            return res.status(404).json({ error: "Repository not found." });
+        }
+        return res.json(repository);
+    } catch (err) {
+        console.error("Error during fetching repository by name:", err.message);
+        return res.status(500).json({ error: "Unable to fetch repository." });
+    }
+}
+
+async function fetchRepositoryForCurrentUser(req, res) {
+    const { userID } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(userID)) {
+        return res.status(400).json({ error: "Invalid user ID." });
+    }
+
+    try {
+        const repositories = await Repository.find({ owner: userID })
+            .populate("owner", "username")
+            .populate("issues")
+            .sort({ name: 1 });
+
+        return res.json({ repositories });
+    } catch (err) {
+        console.error("Error during fetching user repositories:", err.message);
+        return res.status(500).json({ error: "Unable to fetch user repositories." });
+    }
+}
+
+async function updateRepositoryById(req, res) {
+    const { id } = req.params;
+    const { content, description } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: "Invalid repository ID." });
+    }
+
+    try {
+        const repository = await Repository.findById(id);
+        if (!repository) {
+            return res.status(404).json({ error: "Repository not found." });
         }
 
-        res.json({message:"Repos Found!" , repositories})
-    }
-    catch(err){
-        console.error("Error during fetching repository of a Current user : " , err.message);
-        res.status(500).send("Server Error!!");
-    }
-}
-
-async function updateRepositoryById (req , res){
-    const {id} = req.params;
-    const {content , description} = req.body;
-
-    try{
-        const repository = await Repository.findById(id);
-        if(!repository){
-            return res.status(404).json({error:"Repository not Found!"})
+        if (typeof description === "string") {
+            repository.description = description.trim();
+        }
+        if (typeof content === "string" && content.length > 0) {
+            repository.content.push(content);
         }
 
-        repository.content.push(content);
-        repository.description = description;
-
-        const updatedRepository = await repository.save();
-
-        res.json({
-            message:"Repository updated successfully!" , repository:updatedRepository,
-        })
-
-    }
-    catch(err){
-        console.error("Error during updating repository of a Current user : " , err.message);
-        res.status(500).send("Server Error!!");
+        await repository.save();
+        return res.json({ message: "Repository updated successfully!", repository });
+    } catch (err) {
+        console.error("Error during repository update:", err.message);
+        return res.status(500).json({ error: "Unable to update repository." });
     }
 }
 
-async function toggleVisibilityById (req , res){
-     const {id} = req.params;
+async function toggleVisibilityById(req, res) {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: "Invalid repository ID." });
+    }
 
-    try{
+    try {
         const repository = await Repository.findById(id);
-        if(!repository){
-            return res.status(404).json({error:"Repository not Found!"})
+        if (!repository) {
+            return res.status(404).json({ error: "Repository not found." });
         }
 
         repository.visibility = !repository.visibility;
-
-        const updatedRepository = await repository.save();
-
-        res.json({
-            message:"Repository visibility toggled successfully!" , repository:updatedRepository,
-        })
-
-    }
-    catch(err){
-        console.error("Error during toggling visiblity of a repository : " , err.message);
-        res.status(500).send("Server Error!!");
+        await repository.save();
+        return res.json({ message: "Repository visibility updated.", repository });
+    } catch (err) {
+        console.error("Error during toggling repository visibility:", err.message);
+        return res.status(500).json({ error: "Unable to update repository visibility." });
     }
 }
 
-async function deleteRepositoryById (req , res){
-    const {id} = req.params;
+async function deleteRepositoryById(req, res) {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: "Invalid repository ID." });
+    }
 
-    try{
+    try {
         const repository = await Repository.findByIdAndDelete(id);
-        if(!repository){
-            return res.status(404).json({error:"Repository not Found!"})
+        if (!repository) {
+            return res.status(404).json({ error: "Repository not found." });
         }
 
-        res.json({message: "repo deleted Successfully!!"})
+        await Promise.all([
+            Issue.deleteMany({ repository: id }),
+            User.findByIdAndUpdate(repository.owner, {
+                $pull: { repositories: id, starRepos: id },
+            }),
+        ]);
 
-    }
-    catch(err){
-        console.error("Error during deletion of a repository : " , err.message);
-        res.status(500).send("Server Error!!");
+        return res.json({ message: "Repository deleted successfully." });
+    } catch (err) {
+        console.error("Error during repository deletion:", err.message);
+        return res.status(500).json({ error: "Unable to delete repository." });
     }
 }
 

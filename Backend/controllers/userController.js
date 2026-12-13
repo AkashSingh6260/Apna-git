@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const User = require("../models/userModel");
+const Repository = require("../models/repoModel");
 
 // SIGNUP
 async function signUp(req, res) {
@@ -36,7 +37,10 @@ async function signUp(req, res) {
             { expiresIn: "1h" }
         );
 
-        return res.status(201).json({ token });
+        return res.status(201).json({
+            token,
+            userId: newUser._id
+        });
 
     } catch (err) {
         console.error("Error during signup:", err.message);
@@ -122,9 +126,14 @@ async function getUserProfile(req, res) {
             });
         }
 
+        const repositories = await Repository.find({ owner: currentID })
+            .populate("issues")
+            .sort({ name: 1 });
+
         return res.status(200).json({
             message: "Profile fetched successfully",
-            user
+            user,
+            repositories
         });
 
     } catch (err) {
